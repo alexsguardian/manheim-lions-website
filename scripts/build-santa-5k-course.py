@@ -423,7 +423,7 @@ for n in merged:
 
 feat("start", "Point", lonlat([start])[0], name="Start / Finish", description="Market Square, westbound side")
 feat("info", "Point", [round(sq_center[0], 6), round(sq_center[1], 6)], name="Information",
-     description="Center of Market Square: announcements, awards and event information")
+     description="Center of Market Square: announcements, awards, vendors and sponsor tables")
 feat("pickup", "Point", [-76.396929, 40.163051], name="Packet pickup & race-day registration",
      description="Trinity Evangelical Congregational Church, 48 Market Square")
 # Water station: the point on W High St closest to the middle of Logan Park.
