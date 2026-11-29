@@ -214,51 +214,161 @@ for n in barricades:
     if all(dist(n, m) > 20 for m in merged):
         merged.append(n)
 
-# Streets cut off at both ends.
-gramby = "West Gramby Street"
-ferd = "West Ferdinand Street"
-cutoff = {
-    "N Grant St": path("North Grant Street", junction("North Grant Street", gramby), junction("North Grant Street", HIGH)),
-    "S Grant St": path("South Grant Street", junction("South Grant Street", HIGH), junction("South Grant Street", ferd)),
-    "N Penn St": path("North Penn Street", junction("North Penn Street", gramby), junction("North Penn Street", HIGH)),
-    "S Penn St": path("South Penn Street", junction("South Penn Street", HIGH), junction("South Penn Street", ferd)),
-    "S Fulton St": path("South Fulton Street", junction("South Fulton Street", HIGH), junction("South Fulton Street", ferd)),
-}
-cutoff_multi = {k: [v] for k, v in cutoff.items()}
-cutoff_multi["Snyder St"] = whole("Snyder Street")
-cutoff_multi["Frederick Cir"] = whole("Frederick Circle")
+# Streets cut off at both ends: every road or alley whose only ways out run
+# through the closed course. Found by removing the course from the road graph
+# and keeping the pieces that can no longer reach the edge of the map area.
+# Service roads (business lots, alleys) count as ways out, so e.g. Snyder St
+# isn't cut off: it can leave through the lot behind 102 S Heintzelman St.
+CONNECT_SKIP = {"driveway", "parking_aisle", "drive-through"}
+BBOX = (40.152, -76.413, 40.170, -76.387)
 
-# Open through-roads on the east side of the square.
+
+def in_bbox(n):
+    lon, lat = coord[n]
+    return BBOX[0] < lat < BBOX[2] and BBOX[1] < lon < BBOX[3]
+
+
+adj = defaultdict(set)
+for w in ways.values():
+    if w["tags"].get("service") in CONNECT_SKIP:
+        continue
+    ns = w["nodes"]
+    for u, v in zip(ns, ns[1:]):
+        if u in closed_nodes or v in closed_nodes:
+            continue
+        adj[u].add(v)
+        adj[v].add(u)
+seen = set()
+inner = set()
+for s0 in list(adj):
+    if s0 in seen:
+        continue
+    comp = {s0}
+    stack = [s0]
+    seen.add(s0)
+    while stack:
+        u = stack.pop()
+        for v in adj[u]:
+            if v not in seen:
+                seen.add(v)
+                comp.add(v)
+                stack.append(v)
+    if all(in_bbox(n) for n in comp):
+        inner |= comp
+
+ABBR = [("North ", "N "), ("South ", "S "), ("West ", "W "), ("East ", "E "), (" Street", " St"),
+        (" Avenue", " Ave"), (" Drive", " Dr"), (" Lane", " Ln"), (" Road", " Rd"), (" Circle", " Cir")]
+
+
+def short(n):
+    for a, b in ABBR:
+        n = n.replace(a, b)
+    return n
+
+
+cutoff_multi = defaultdict(list)
+reachable = inner | closed_nodes
+for w in ways.values():
+    t = w["tags"]
+    # Draw public streets and alleys only, not parking lots or park drives.
+    if t.get("highway") == "service" and t.get("service") != "alley":
+        continue
+    label = short(t.get("name", "Alley"))
+    # Keep the runs of this way that lie inside, ending where they meet the course.
+    runs, chain = [], []
+    for u, v in zip(w["nodes"], w["nodes"][1:]):
+        if (u in inner or v in inner) and u in reachable and v in reachable:
+            chain = chain + [v] if chain and chain[-1] == u else [u, v]
+        else:
+            runs.append(chain)
+            chain = []
+    runs.append(chain)
+    cutoff_multi[label] += [r for r in runs if len(r) > 1]
+cutoff_multi = {k: v for k, v in cutoff_multi.items() if v}
+
+# Open roads.
+mtjoy_high = junction("Mount Joy Road", "Hossler Road")
+NC, SC = "North Colebrook Road", "South Colebrook Road"
+COLE = (NC, SC)
+# Hossler Rd from Mt Joy Rd west, about 300 m past the Colebrook Rd intersection.
+hossler_cole = min(nodes_of("Hossler Road") & nodes_of(NC), key=lambda n: dist(n, mtjoy_high))
+far = max(nodes_of("Hossler Road") & nodes_of(NC), key=lambda n: dist(n, mtjoy_high))
+full = path("Hossler Road", mtjoy_high, far)
+i = full.index(hossler_cole)
+acc = 0
+j = i
+while j + 1 < len(full) and acc < 300:
+    acc += dist(full[j], full[j + 1])
+    j += 1
+hossler_open = full[: j + 1]
+
 open_roads = {
     "Rt 72 (N Main St)": whole("North Main Street"),
     "Rt 72 (S Main St)": whole("South Main Street"),
     "E High St": whole("East High Street"),
+    "Hossler Rd": [hossler_open],
 }
 
-# Detours.
-NC, SC = "North Colebrook Road", "South Colebrook Road"
-COLE = (NC, SC)
+# Detours: both start where Mt Joy Rd meets Colebrook Rd.
+cole_mtjoy = junction(COLE, "Mount Joy Road")
 cole_mill = junction(SC, "Mill Road")
 cole_earhart = junction(NC, "Earhart Road")
 earhart_orchard = junction("Earhart Road", "Orchard Road")
 orchard_oldline = junction("Orchard Road", "Old Line Road")
-oldline_end = junction("Old Line Road", "West Colebrook Street")
+oldline_colebrook = junction("Old Line Road", "West Colebrook Street")
+colebrook_main = junction("West Colebrook Street", "North Main Street")
 north = join(
-    path(COLE, cole_mill, cole_earhart),
+    path(COLE, cole_mtjoy, cole_earhart),
     path("Earhart Road", cole_earhart, earhart_orchard),
     path("Orchard Road", earhart_orchard, orchard_oldline),
-    path("Old Line Road", orchard_oldline, oldline_end),
+    path("Old Line Road", orchard_oldline, oldline_colebrook),
+    path("West Colebrook Street", oldline_colebrook, colebrook_main),
 )
 mill_junction = junction("Mill Road", "Junction Road")
 junction_auction = junction("Junction Road", "Auction Road")
 auction_ways = ways_named("Auction Road")
 auction_end = max((n for w in auction_ways for n in w["nodes"]), key=lambda n: coord[n][0])
 south = join(
-    path(COLE, cole_earhart, cole_mill),
+    path(COLE, cole_mtjoy, cole_mill),
     path("Mill Road", cole_mill, mill_junction),
     path("Junction Road", mill_junction, junction_auction),
     path("Auction Road", junction_auction, auction_end),
 )
+
+
+def bearing(a, b):
+    (x1, y1), (x2, y2) = coord[a], coord[b]
+    return round(math.degrees(math.atan2((x2 - x1) * math.cos(math.radians(y1)), y2 - y1)), 1)
+
+
+def along(chain, meters):
+    """Node about `meters` along a chain, plus the bearing there."""
+    acc = 0
+    for a, b in zip(chain, chain[1:]):
+        acc += dist(a, b)
+        if acc >= meters:
+            return b, bearing(a, b)
+    return chain[-1], bearing(chain[-2], chain[-1])
+
+
+def end_arrow(chains, pick):
+    """Arrow at the extreme end (chosen by `pick`) of a set of chains, pointing outward."""
+    best = None
+    for c in chains:
+        for end, prev in ((c[0], c[1]), (c[-1], c[-2])):
+            if best is None or pick(end) > pick(best[0]):
+                best = (end, prev)
+    return best[0], bearing(best[1], best[0])
+
+
+arrows = [
+    ("open", *end_arrow(whole("East High Street"), lambda n: coord[n][0])),            # E High St, east
+    ("open", *end_arrow(whole("North Main Street"), lambda n: coord[n][1])),           # Rt 72, north
+    ("open", *end_arrow(whole("South Main Street"), lambda n: -coord[n][1])),          # Rt 72, south
+    ("open", hossler_open[-1], bearing(hossler_open[-2], hossler_open[-1])),           # Hossler Rd, west
+    ("detour", *along(north, 120)),                                                     # Colebrook Rd, north
+    ("detour", *along(south, 120)),                                                     # Colebrook Rd, south
+]
 
 features = []
 
@@ -269,16 +379,18 @@ def feat(kind, geom_type, coords, **props):
 
 feat("route", "LineString", lonlat(route), name="Race route")
 for label, segs in closed_by_street.items():
-    feat("closed", "MultiLineString", [lonlat(s) for s in segs], name=label)
+    feat("closed", "MultiLineString", [lonlat(seg) for seg in segs], name=label)
 feat("closed", "MultiLineString", [lonlat(w["nodes"]) for w in ways_named("Market Square")], name="Market Square")
-for label, segs in cutoff_multi.items():
-    feat("cutoff", "MultiLineString", [lonlat(s) for s in segs], name=label)
+for label, segs in sorted(cutoff_multi.items()):
+    feat("cutoff", "MultiLineString", [lonlat(seg) for seg in segs], name=label)
 for label, segs in open_roads.items():
-    feat("open", "MultiLineString", [lonlat(s) for s in segs], name=label)
+    feat("open", "MultiLineString", [lonlat(seg) for seg in segs], name=label)
 feat("detour", "LineString", lonlat(north), name="Northbound detour", direction="north",
-     description="Colebrook Rd → Earhart Rd → Orchard Rd → Old Line Rd")
+     description="From Mt Joy Rd: Colebrook Rd → Earhart Rd → Orchard Rd → Old Line Rd → W Colebrook St → Rt 72")
 feat("detour", "LineString", lonlat(south), name="Southbound detour", direction="south",
-     description="Colebrook Rd → Mill Rd → Junction Rd → Auction Rd → Rt 72")
+     description="From Mt Joy Rd: Colebrook Rd → Mill Rd → Junction Rd → Auction Rd → Rt 72")
+for kind, n, deg in arrows:
+    feat("arrow", "Point", lonlat([n])[0], line=kind, bearing=deg)
 for n in merged:
     feat("barricade", "Point", lonlat([n])[0])
 
@@ -309,4 +421,5 @@ for letter, nm, addr, spaces, lon, lat in PARKING:
 
 json.dump({"type": "FeatureCollection", "features": features}, open(out_path, "w"), separators=(",", ":"))
 print("route pts", len(route), "barricades", len(merged), "features", len(features))
+print("cut off:", ", ".join(sorted(cutoff_multi)))
 print("start", coord[start])

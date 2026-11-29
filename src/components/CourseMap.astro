@@ -22,7 +22,7 @@ const { label = 'Interactive map of the Santa 5K course, road closures and detou
     <li><span class="swatch swatch--cutoff"></span>Cut off at both ends (no way in or out)</li>
     <li><span class="swatch swatch--barricade"></span>Barricaded intersection</li>
     <li><span class="swatch swatch--detour"></span>Detour</li>
-    <li><span class="swatch swatch--open"></span>Open (Rt 72 and E High St)</li>
+    <li><span class="swatch swatch--open"></span>Open (Rt 72, E High St and Hossler Rd)</li>
     <li><span class="swatch swatch--parking">P</span>Participant parking</li>
   </ul>
   <noscript>
@@ -95,12 +95,25 @@ const { label = 'Interactive map of the Santa 5K course, road closures and detou
       (f) => `<strong>${f.properties.name}</strong><br>${f.properties.description}`,
     )
 
-    // Direction arrows every ~300 m along the route.
-    const arrows = L.layerGroup()
-    const routeLine = ofKind('route')[0]?.geometry as GeoJSON.LineString | undefined
-    if (routeLine) {
-      const pts = routeLine.coordinates.map(([lon, lat]) => L.latLng(lat, lon))
-      let carried = 150
+    const toLatLngs = (coords: GeoJSON.Position[]) => coords.map(([lon, lat]) => L.latLng(lat, lon))
+    const bearingOf = (a: L.LatLng, b: L.LatLng) =>
+      (Math.atan2((b.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180), b.lat - a.lat) * 180) / Math.PI
+
+    const arrowMarker = (at: L.LatLng, bearing: number, cls: string, size = 16) =>
+      L.marker(at, {
+        icon: L.divIcon({
+          className: `course-map__arrow ${cls}`,
+          html: `<span style="transform: rotate(${bearing}deg)">&#9650;</span>`,
+          iconSize: [size, size],
+          iconAnchor: [size / 2, size / 2],
+        }),
+        interactive: false,
+        keyboard: false,
+      })
+
+    // Arrows every `spacing` meters along a line, starting `offset` meters in.
+    const arrowsAlong = (group: L.LayerGroup, pts: L.LatLng[], spacing: number, offset: number, cls: string) => {
+      let carried = offset
       for (let i = 1; i < pts.length; i++) {
         const a = pts[i - 1]
         const b = pts[i]
@@ -108,23 +121,75 @@ const { label = 'Interactive map of the Santa 5K course, road closures and detou
         while (carried < len) {
           const t = carried / len
           const at = L.latLng(a.lat + (b.lat - a.lat) * t, a.lng + (b.lng - a.lng) * t)
-          const bearing =
-            (Math.atan2((b.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180), b.lat - a.lat) * 180) / Math.PI
-          L.marker(at, {
-            icon: L.divIcon({
-              className: 'course-map__arrow',
-              html: `<span style="transform: rotate(${bearing}deg)">&#9650;</span>`,
-              iconSize: [16, 16],
-              iconAnchor: [8, 8],
-            }),
-            interactive: false,
-            keyboard: false,
-          }).addTo(arrows)
-          carried += 300
+          arrowMarker(at, bearingOf(a, b), cls).addTo(group)
+          carried += spacing
         }
         carried -= len
       }
     }
+
+    // Direction arrows along the route.
+    const arrows = L.layerGroup()
+    const routeLine = ofKind('route')[0]?.geometry as GeoJSON.LineString | undefined
+    if (routeLine) arrowsAlong(arrows, toLatLngs(routeLine.coordinates), 300, 150, 'is-route')
+
+    // Direction arrows along the detours, plus the fixed "which way" arrows
+    // (Colebrook Rd north/south, Rt 72 north/south, E High St east, Hossler Rd west).
+    const detourArrows = L.layerGroup()
+    for (const f of ofKind('detour')) {
+      arrowsAlong(detourArrows, toLatLngs((f.geometry as GeoJSON.LineString).coordinates), 900, 600, 'is-detour')
+    }
+    const openArrows = L.layerGroup()
+    for (const f of ofKind('arrow')) {
+      const [lon, lat] = (f.geometry as GeoJSON.Point).coordinates
+      const target = f.properties.line === 'detour' ? detourArrows : openArrows
+      arrowMarker(L.latLng(lat, lon), Number(f.properties.bearing), `is-${f.properties.line} is-big`, 26).addTo(target)
+    }
+
+    // Street names, shown above the lines once zoomed in far enough to read them.
+    const midpoint = (pts: L.LatLng[]) => {
+      const total = pts.slice(1).reduce((sum, p, i) => sum + pts[i].distanceTo(p), 0)
+      let acc = 0
+      for (let i = 1; i < pts.length; i++) {
+        const len = pts[i - 1].distanceTo(pts[i])
+        if (acc + len >= total / 2) {
+          const t = len ? (total / 2 - acc) / len : 0
+          return L.latLng(
+            pts[i - 1].lat + (pts[i].lat - pts[i - 1].lat) * t,
+            pts[i - 1].lng + (pts[i].lng - pts[i - 1].lng) * t,
+          )
+        }
+        acc += len
+      }
+      return pts[0]
+    }
+    const labelLayer = (kinds: string[]) => {
+      const group = L.layerGroup()
+      for (const f of features.filter((x) => kinds.includes(x.properties.kind))) {
+        const name = f.properties.name
+        if (!name || name === 'Alley') continue
+        const parts =
+          f.geometry.type === 'MultiLineString'
+            ? f.geometry.coordinates.map(toLatLngs)
+            : [toLatLngs((f.geometry as GeoJSON.LineString).coordinates)]
+        const longest = parts.reduce((best, p) => (p.length > best.length ? p : best), parts[0])
+        L.tooltip({ permanent: true, direction: 'top', offset: [0, -6], className: 'course-map__label' })
+          .setLatLng(midpoint(longest))
+          .setContent(name)
+          .addTo(group)
+      }
+      return group
+    }
+    const streetLabels = labelLayer(['closed', 'cutoff', 'open'])
+    const detourLabels = labelLayer(['detour'])
+    const syncLabels = () => {
+      const z = map.getZoom()
+      if (z >= 16) streetLabels.addTo(map)
+      else streetLabels.remove()
+      if (z >= 13 && z < 16) detourLabels.addTo(map)
+      else detourLabels.remove()
+    }
+    map.on('zoomend', syncLabels)
 
     const barricades = L.layerGroup(
       ofKind('barricade').map((f) => {
@@ -163,7 +228,11 @@ const { label = 'Interactive map of the Santa 5K course, road closures and detou
       ),
     )
 
-    const layers = [open, detours, cutoff, closed, route, arrows, barricades, parking, places]
+    // Detour arrows and open-road arrows follow their layer's checkbox.
+    const detourGroup = L.featureGroup([detours, detourArrows])
+    const openGroup = L.featureGroup([open, openArrows])
+
+    const layers = [openGroup, detourGroup, cutoff, closed, route, arrows, barricades, parking, places]
     layers.forEach((layer) => layer.addTo(map))
 
     const swatch = (cls: string, text: string) => `<span class="swatch swatch--${cls}"></span>${text}`
@@ -174,8 +243,8 @@ const { label = 'Interactive map of the Santa 5K course, road closures and detou
           [swatch('closed', 'Closed roads')]: closed,
           [swatch('cutoff', 'Cut-off streets')]: cutoff,
           [swatch('barricade', 'Barricades')]: barricades,
-          [swatch('detour', 'Detours')]: detours,
-          [swatch('open', 'Open roads')]: open,
+          [swatch('detour', 'Detours')]: detourGroup,
+          [swatch('open', 'Open roads')]: openGroup,
           [swatch('parking', 'Parking')]: parking,
         },
         { collapsed: window.matchMedia('(max-width: 640px)').matches },
@@ -212,6 +281,7 @@ const { label = 'Interactive map of the Santa 5K course, road closures and detou
     // Linking to #detours (e.g. from the FAQ) opens the zoomed-out detour view.
     const applyHash = () => (location.hash === '#detours' ? showDetours() : showCourse())
     applyHash()
+    syncLabels()
     window.addEventListener('hashchange', () => {
       if (location.hash === '#detours') {
         el.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -332,6 +402,38 @@ const { label = 'Interactive map of the Santa 5K course, road closures and detou
     line-height: 16px;
     text-align: center;
     text-shadow: 0 0 2px #1d4ed8;
+  }
+  .course-map__arrow.is-detour span {
+    color: #7c3aed;
+    font-size: 14px;
+    text-shadow:
+      0 0 2px #fff,
+      0 0 2px #fff;
+  }
+  .course-map__arrow.is-open span {
+    color: #16a34a;
+    text-shadow:
+      0 0 2px #fff,
+      0 0 2px #fff;
+  }
+  .course-map__arrow.is-big span {
+    font-size: 24px;
+    line-height: 26px;
+  }
+
+  .course-map .course-map__label {
+    box-shadow: none;
+    border: 0;
+    background: rgb(255 255 255 / 0.85);
+    padding: 0 4px;
+    color: #111827;
+    font-weight: 600;
+    font-size: 11px;
+    line-height: 16px;
+    white-space: nowrap;
+  }
+  .course-map .course-map__label::before {
+    display: none;
   }
 
   .course-map__icon {
