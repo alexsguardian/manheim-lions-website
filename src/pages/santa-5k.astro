@@ -35,6 +35,7 @@ import sponsor19 from '@assets/img/santa-run/sponsors/sponsor19.webp'
 import sponsor20 from '@assets/img/santa-run/sponsors/sponsor20.webp'
 import sponsor21 from '@assets/img/santa-run/sponsors/sponsor21.webp'
 import sponsor22 from '@assets/img/santa-run/sponsors/sponsor22.webp'
+import sponsor23 from '@assets/img/santa-run/sponsors/sponsor23.webp'
 
 const PUBLIC_RUNNERS_REGISTRATION_URL = import.meta.env.PUBLIC_RUNNERS_REGISTRATION_URL
 
@@ -334,13 +335,29 @@ const santaRunEvent = {
       <AccordionItem title="I am a local resident. What roads will be affected by the race?">
         The following roads will have temporary closures during the race:
         <ul class="my-4 list-inside list-disc">
+          <li>Market Square.</li>
           <li>South Charlotte St. from Market Square to West Ferdinand St.</li>
           <li>West Ferdinand St. from South Charlotte St. to South Heintzelman St.</li>
-          <li>West High St. from South Heintzelman St. to Cresent Drive.</li>
-          <li>Miller Drive from Cresent Drive to Lorraine Ave.</li>
-          <li>Meadow Lane from Lorraine Ave. to North Fulton St. (via W High).</li>
-          <li>W Gramby St. from North Fulton St. to North Charlotte St.</li>
-          <li>Market Square from North Charlotte St.</li>
+          <li>South Heintzelman St. from West Ferdinand St. to West High St.</li>
+          <li>West High St. from North Fulton St. to Miller Drive.</li>
+          <li>Miller Drive from West High St. to Lorraine Ave.</li>
+          <li>Lorraine Ave. from Miller Drive to Meadow Lane.</li>
+          <li>Meadow Lane from Lorraine Ave. to West High St.</li>
+          <li>Crescent Drive (the entire loop).</li>
+          <li>North Fulton St. from West High St. to West Gramby St.</li>
+          <li>West Gramby St. from North Fulton St. to North Charlotte St.</li>
+          <li>North Charlotte St. from West Gramby St. to Market Square.</li>
+        </ul>
+        The following roads are inside the course and will be closed off at both ends once the race starts. If you live on
+        or park on one of these streets, plan to move your car out before the race begins:
+        <ul class="my-4 list-inside list-disc">
+          <li>North Grant St. from West Gramby St. to West High St.</li>
+          <li>South Grant St. from West High St. to West Ferdinand St.</li>
+          <li>North Penn St. from West Gramby St. to West High St.</li>
+          <li>South Penn St. from West High St. to West Ferdinand St.</li>
+          <li>South Fulton St. from West High St. to West Ferdinand St.</li>
+          <li>Snyder St.</li>
+          <li>Fredrick Circle.</li>
         </ul>
         A course map is available above for reference. The course will also be marked via signage a week before the event.
         If you are within the course area we advise planning alternate routes / parking accommodations during the event times.
@@ -474,7 +491,8 @@ const santaRunEvent = {
     <Heading level="h3" class="mb-4">Event Partners</Heading>
 
     <p class="mb-8 text-lg">
-      Special thanks to our partners for keeping our runners and walkers refreshed on the course and at the finish line.
+      Special thanks to our partners for keeping our runners and walkers refreshed on the course and at the finish line,
+      and for hosting packet pickup, race-day registration and staging.
     </p>
 
     <div class="mb-8 flex flex-wrap justify-center gap-6">
@@ -501,6 +519,12 @@ const santaRunEvent = {
         target="_blank"
         class="w-[calc(50%-0.75rem)] hover:outline-2 hover:outline-[var(--color-primary)] focus:outline-2 focus:outline-[var(--color-primary)] active:border-2 active:border-[var(--color-neutral)] md:w-[calc(33.333%-1rem)]"
         ><Media src={sponsor16.src} alt="Grocery Outlet Manheim" /></Link
+      >
+      <Link
+        href="https://www.trinitymanheim.com/"
+        target="_blank"
+        class="w-[calc(50%-0.75rem)] hover:outline-2 hover:outline-[var(--color-primary)] focus:outline-2 focus:outline-[var(--color-primary)] active:border-2 active:border-[var(--color-neutral)] md:w-[calc(33.333%-1rem)]"
+        ><Media src={sponsor23.src} alt="Trinity Evangelical Congregational Church" /></Link
       >
     </div>
 
