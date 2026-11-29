@@ -338,8 +338,8 @@ south = join(
 )
 
 # Open roads, each running a little past where the detours join them.
-# Mt Joy Rd: from the barricade where Hossler Rd meets W High St, past Colebrook Rd,
-# showing traffic coming in on Hossler Rd which way to go.
+# Mt Joy Rd: from where Hossler Rd meets W High St (traffic is routed onto Mt Joy Rd
+# there; the barricade itself is at Miller Dr), out past Colebrook Rd.
 mtjoy_high = junction("Mount Joy Road", "Hossler Road")
 mtjoy_far = min(nodes_of("Mount Joy Road"), key=lambda n: coord[n][1])
 mtjoy_open = past(path("Mount Joy Road", mtjoy_high, mtjoy_far), cole_mtjoy)
@@ -353,8 +353,6 @@ open_roads = {
     "E High St": whole("East High Street"),
     "Mt Joy Rd": [mtjoy_open],
 }
-# W High St is barricaded where it meets Hossler Rd and Mt Joy Rd.
-merged.append(mtjoy_high)
 
 
 def bearing(a, b):
