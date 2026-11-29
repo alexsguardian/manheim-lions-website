@@ -2,7 +2,7 @@
 /**
  * Interactive Santa 5K course map (Leaflet + OpenStreetMap).
  * Data lives in src/data/santa-5k-course.json (GeoJSON). Each feature has a
- * `kind`: route, closed, cutoff, open, detour, barricade, start, pickup,
+ * `kind`: route, course, closed, cutoff, open, detour, barricade, start, pickup,
  * water or parking.
  */
 interface Props {
@@ -18,7 +18,7 @@ const { label = 'Interactive map of the Santa 5K course, road closures and detou
   <div id="course-map" class="course-map__canvas" role="region" aria-label={label}></div>
   <ul class="course-map__legend" aria-label="Map legend">
     <li><span class="swatch swatch--route"></span>Race route</li>
-    <li><span class="swatch swatch--closed"></span>Closed during the race</li>
+    <li><span class="swatch swatch--closed"></span>Also closed (east side of Market Square)</li>
     <li><span class="swatch swatch--cutoff"></span>Cut off at both ends (no way in or out)</li>
     <li><span class="swatch swatch--barricade"></span>Barricaded intersection</li>
     <li><span class="swatch swatch--closedspot"></span>Closed drive-through</li>
@@ -26,6 +26,10 @@ const { label = 'Interactive map of the Santa 5K course, road closures and detou
     <li><span class="swatch swatch--open"></span>Open (Rt 72, E High St and Mt Joy Rd)</li>
     <li><span class="swatch swatch--parking">P</span>Participant parking</li>
   </ul>
+  <p class="course-map__hours">
+    The race route is closed to traffic from <strong>8:00 AM until the race finishes</strong>. Market Square is closed
+    from <strong>6:00 AM to 11:00 AM</strong>.
+  </p>
   <noscript>
     <p>The interactive map needs JavaScript. See the course map image and the FAQ below for road closures.</p>
   </noscript>
@@ -40,6 +44,7 @@ const { label = 'Interactive map of the Santa 5K course, road closures and detou
 
   const COLORS = {
     route: '#1d4ed8',
+    course: '#1d4ed8',
     closed: '#dc2626',
     cutoff: '#f59e0b',
     open: '#16a34a',
@@ -82,12 +87,18 @@ const { label = 'Interactive map of the Santa 5K course, road closures and detou
       'cutoff',
       { weight: 7, opacity: 0.85 },
       (f) =>
-        `<strong>${f.properties.name}</strong><br>Cut off at both ends by the course. Once the race starts, cars can't get in or out until the last participant passes.`,
+        `<strong>${f.properties.name}</strong><br>Cut off at both ends by the course. From 8:00 AM until the race finishes, cars can't get in or out.`,
     )
     const closed = lineLayer(
       'closed',
       { weight: 10, opacity: 0.55 },
-      (f) => `<strong>${f.properties.name}</strong><br>On the race course. Closed to traffic during the race.`,
+      (f) => `<strong>${f.properties.name}</strong><br>Closed to traffic ${f.properties.hours}.`,
+    )
+    // Course streets: invisible, wide click targets under the route for names and popups.
+    const course = lineLayer(
+      'course',
+      { weight: 14, opacity: 0 },
+      (f) => `<strong>${f.properties.name}</strong><br>On the race course. Closed to traffic ${f.properties.hours}.`,
     )
     const route = lineLayer('route', { weight: 4, opacity: 1 }, () => '<strong>Race route</strong>')
     const detours = lineLayer(
@@ -191,14 +202,14 @@ const { label = 'Interactive map of the Santa 5K course, road closures and detou
     // One label group per line layer, so unchecking a layer hides its names too.
     const cutoffLabels = labelLayer(['cutoff'])
     const openLabels = labelLayer(['open'])
-    const closedLabels = labelLayer(['closed'])
+    const courseLabels = labelLayer(['course'])
     const detourLabels = labelLayer(['detour'])
     const showIf = (group: L.LayerGroup, on: boolean) => (on ? group.addTo(map) : group.remove())
     const syncLabels = () => {
       const z = map.getZoom()
       showIf(cutoffLabels, z >= 16 && map.hasLayer(cutoff))
       showIf(openLabels, z >= 16 && map.hasLayer(openGroup))
-      showIf(closedLabels, z >= 16 && map.hasLayer(closed))
+      showIf(courseLabels, z >= 16)
       showIf(detourLabels, z >= 13 && z < 16 && map.hasLayer(detourGroup))
     }
     map.on('zoomend overlayadd overlayremove', syncLabels)
@@ -210,7 +221,7 @@ const { label = 'Interactive map of the Santa 5K course, road closures and detou
           icon: L.divIcon({ className: 'course-map__barricade', iconSize: [14, 14], iconAnchor: [7, 7] }),
           title: 'Barricaded intersection',
           alt: 'Barricaded intersection',
-        }).bindPopup('<strong>Barricaded</strong><br>No traffic through this intersection during the race.')
+        }).bindPopup(`<strong>Barricaded</strong><br>No traffic through this intersection ${f.properties.hours}.`)
       }),
     )
 
@@ -221,7 +232,7 @@ const { label = 'Interactive map of the Santa 5K course, road closures and detou
         title: f.properties.name,
         alt: f.properties.name,
       })
-        .bindPopup(`<strong>${f.properties.name}</strong><br>${f.properties.description}`)
+        .bindPopup(`<strong>${f.properties.name}</strong><br>Closed ${f.properties.hours}.`)
         .addTo(barricades)
     }
 
@@ -256,7 +267,7 @@ const { label = 'Interactive map of the Santa 5K course, road closures and detou
     const detourGroup = L.featureGroup([detours, detourArrows])
     const openGroup = L.featureGroup([open, openArrows])
 
-    const layers = [openGroup, detourGroup, cutoff, closed, route, arrows, barricades, parking, places]
+    const layers = [openGroup, detourGroup, cutoff, closed, route, course, arrows, barricades, parking, places]
     layers.forEach((layer) => layer.addTo(map))
 
     const swatch = (cls: string, text: string) => `<span class="swatch swatch--${cls}"></span>${text}`
@@ -264,7 +275,7 @@ const { label = 'Interactive map of the Santa 5K course, road closures and detou
       .layers(
         undefined,
         {
-          [swatch('closed', 'Closed roads')]: closed,
+          [swatch('closed', 'Closed (east side of square)')]: closed,
           [swatch('cutoff', 'Cut-off streets')]: cutoff,
           [swatch('barricade', 'Barricades')]: barricades,
           [swatch('detour', 'Detours')]: detourGroup,
@@ -276,8 +287,8 @@ const { label = 'Interactive map of the Santa 5K course, road closures and detou
       .addTo(map)
 
     // Fit to the course itself; detours stay reachable by zooming out.
-    const courseBounds = L.featureGroup([closed, cutoff]).getBounds()
-    const detourBounds = L.featureGroup([detours, closed]).getBounds()
+    const courseBounds = L.featureGroup([route, cutoff]).getBounds()
+    const detourBounds = L.featureGroup([detours, route]).getBounds()
     const showCourse = () => map.fitBounds(courseBounds, { padding: [16, 16] })
     const showDetours = () => map.fitBounds(detourBounds, { padding: [16, 16] })
 
@@ -346,6 +357,10 @@ const { label = 'Interactive map of the Santa 5K course, road closures and detou
   .course-map__views button:hover,
   .course-map__views button:focus-visible {
     background: #f3f4f6;
+  }
+
+  .course-map__hours {
+    margin-top: 0.75rem;
   }
 
   .course-map__legend {
@@ -499,7 +514,7 @@ const { label = 'Interactive map of the Santa 5K course, road closures and detou
     font-size: 10px;
     line-height: 14px;
   }
-  .course-map .course-map__label.is-closed {
+  .course-map .course-map__label.is-course {
     z-index: 1;
     border-radius: 3px;
     background: #1d4ed8;

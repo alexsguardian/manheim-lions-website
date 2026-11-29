@@ -429,11 +429,21 @@ def feat(kind, geom_type, coords, **props):
 
 
 feat("route", "LineString", lonlat(route), name="Race route")
+# Closure times.
+ROUTE_HOURS = "8:00 AM until the race finishes"
+SQUARE_HOURS = "6:00 AM to 11:00 AM"
+square_nodes = {n for w in ways_named("Market Square") for n in w["nodes"]}
+
+# Course streets: drawn under the route only for their names and popups (being on
+# the route already means closed).
 for label, segs in closed_by_street.items():
-    feat("closed", "MultiLineString", [lonlat(seg) for seg in segs], name=label)
+    feat("course", "MultiLineString", [lonlat(seg) for seg in segs], name=label, hours=ROUTE_HOURS)
 # Label sits off-center so it doesn't cover the information marker.
-feat("closed", "MultiLineString", [lonlat(w["nodes"]) for w in ways_named("Market Square")], name="Market Square",
-     labelAt=0.2)
+feat("course", "LineString", lonlat([n for n in sq_wb if n != "_start"]), name="Market Square", labelAt=0.2,
+     hours=SQUARE_HOURS)
+# The eastbound side of the square isn't on the route but is closed too.
+sq_eb = next(w for w in ways_named("Market Square") if w["nodes"][0] == sq_w)["nodes"]
+feat("closed", "LineString", lonlat(sq_eb), name="Market Square (eastbound side)", hours=SQUARE_HOURS)
 for label, segs in sorted(cutoff_multi.items()):
     feat("cutoff", "MultiLineString", [lonlat(seg) for seg in segs], name=label)
 for label, segs in open_roads.items():
@@ -445,7 +455,7 @@ feat("detour", "LineString", lonlat(south), name="Southbound detour", direction=
 for kind, at, deg in arrows:
     feat("arrow", "Point", at, line=kind, bearing=deg)
 for n in merged:
-    feat("barricade", "Point", lonlat([n])[0])
+    feat("barricade", "Point", lonlat([n])[0], hours=SQUARE_HOURS if n in square_nodes else ROUTE_HOURS)
 
 feat("start", "Point", lonlat([start])[0], name="Start / Finish", description="Market Square, westbound side")
 feat("info", "Point", [round(sq_center[0], 6), round(sq_center[1], 6)], name="Information",
@@ -453,7 +463,7 @@ feat("info", "Point", [round(sq_center[0], 6), round(sq_center[1], 6)], name="In
 # Bank drive-throughs that empty onto the square are closed during the race.
 for bank, lon, lat in (("Truist", -76.395595, 40.164007), ("Fulton Bank", -76.395015, 40.163392)):
     feat("closedspot", "Point", [lon, lat], name=f"{bank} drive-through",
-         description="Closed during the race.")
+         hours=SQUARE_HOURS)
 feat("pickup", "Point", [-76.396929, 40.163051], name="Packet pickup & race-day registration",
      description="Trinity Evangelical Congregational Church, 48 Market Square")
 # Water station: the point on W High St closest to the middle of Logan Park.
