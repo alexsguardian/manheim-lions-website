@@ -3,6 +3,7 @@ import DefaultLayout from '@layouts/DefaultLayout.astro'
 import PageHeader from '@components/PageHeader.astro'
 import { Heading, Link, Notification, Accordion, AccordionItem, Media } from 'accessible-astro-components'
 import ContentMedia from '@components/ContentMedia.astro'
+import CourseMap from '@components/CourseMap.astro'
 
 import santaRunStart from '@assets/img/santa-run/santa-5k-raceStart.webp'
 import santaCourseMap from '@assets/img/santa-run/santa-5k-courseMap.webp'
@@ -156,6 +157,16 @@ const santaRunEvent = {
           and spaces count.
         </p>
       </ContentMedia>
+    </div>
+
+    <div class="mb-16" id="course-map-section">
+      <Heading class="mb-4" level="h3">Interactive Course Map</Heading>
+      <p class="mb-6 text-lg">
+        Zoom in to see the race route, which roads are closed, the streets that will be cut off at both ends once the
+        race starts, and the detours around town. Tap any road or marker for details, and use the box in the top-right
+        corner to turn layers on or off.
+      </p>
+      <CourseMap />
     </div>
 
     <div class="overflow-x-auto">
