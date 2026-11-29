@@ -188,16 +188,20 @@ const { label = 'Interactive map of the Santa 5K course, road closures and detou
       }
       return group
     }
-    const streetLabels = labelLayer(['cutoff', 'open', 'closed'])
+    // One label group per line layer, so unchecking a layer hides its names too.
+    const cutoffLabels = labelLayer(['cutoff'])
+    const openLabels = labelLayer(['open'])
+    const closedLabels = labelLayer(['closed'])
     const detourLabels = labelLayer(['detour'])
+    const showIf = (group: L.LayerGroup, on: boolean) => (on ? group.addTo(map) : group.remove())
     const syncLabels = () => {
       const z = map.getZoom()
-      if (z >= 16) streetLabels.addTo(map)
-      else streetLabels.remove()
-      if (z >= 13 && z < 16) detourLabels.addTo(map)
-      else detourLabels.remove()
+      showIf(cutoffLabels, z >= 16 && map.hasLayer(cutoff))
+      showIf(openLabels, z >= 16 && map.hasLayer(openGroup))
+      showIf(closedLabels, z >= 16 && map.hasLayer(closed))
+      showIf(detourLabels, z >= 13 && z < 16 && map.hasLayer(detourGroup))
     }
-    map.on('zoomend', syncLabels)
+    map.on('zoomend overlayadd overlayremove', syncLabels)
 
     const barricades = L.layerGroup(
       ofKind('barricade').map((f) => {
