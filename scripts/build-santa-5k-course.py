@@ -141,13 +141,37 @@ sq_e = junction("Market Square", "North Main Street")
 sq = path("Market Square", sq_e, sq_w)
 # The square is a divided road. Start/finish is on the westbound carriageway.
 sq_ways = ways_named("Market Square")
-sq_wb = next(w for w in sq_ways if w["nodes"][0] == sq_e)["nodes"]  # runs east -> west
-sq_eb = next(w for w in sq_ways if w["nodes"][0] == sq_w)["nodes"]
-start = sq_wb[len(sq_wb) // 2]
-sq_center = (
-    (coord[start][0] + coord[sq_eb[len(sq_eb) // 2]][0]) / 2,
-    (coord[start][1] + coord[sq_eb[len(sq_eb) // 2]][1]) / 2,
-)
+sq_wb = list(next(w for w in sq_ways if w["nodes"][0] == sq_e)["nodes"])  # runs east -> west
+
+# Start/finish line: on the westbound side, level with the point between
+# Special Effects Hair Studio and State Farm Insurance.
+SPECIAL_EFFECTS_HAIR = (-76.396046, 40.163668)
+STATE_FARM = (-76.395805, 40.163715)
+target = ((SPECIAL_EFFECTS_HAIR[0] + STATE_FARM[0]) / 2, (SPECIAL_EFFECTS_HAIR[1] + STATE_FARM[1]) / 2)
+
+
+def project(p, a, b):
+    """Closest point to p on segment a-b (lon/lat, flat-earth is fine at this scale)."""
+    kx = math.cos(math.radians(40.16))
+    ax, ay, bx, by, px, py = a[0] * kx, a[1], b[0] * kx, b[1], p[0] * kx, p[1]
+    dx, dy = bx - ax, by - ay
+    t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
+    return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t), t
+
+
+best = None
+for i, (a, b) in enumerate(zip(sq_wb, sq_wb[1:])):
+    pt, t = project(target, coord[a], coord[b])
+    d = math.hypot((pt[0] - target[0]) * math.cos(math.radians(40.16)), pt[1] - target[1])
+    if best is None or d < best[0]:
+        best = (d, i, pt)
+coord["_start"] = best[2]
+sq_wb.insert(best[1] + 1, "_start")
+start = "_start"
+
+# Information point: the middle of the square, between its two center parking areas.
+CENTER_PARKING = [(-76.396399, 40.163019), (-76.395615, 40.163507)]
+sq_center = (sum(p[0] for p in CENTER_PARKING) / 2, sum(p[1] for p in CENTER_PARKING) / 2)
 
 ferd_charlotte = junction("South Charlotte Street", "West Ferdinand Street")
 ferd_heintz = junction("West Ferdinand Street", "South Heintzelman Street")
@@ -407,7 +431,9 @@ def feat(kind, geom_type, coords, **props):
 feat("route", "LineString", lonlat(route), name="Race route")
 for label, segs in closed_by_street.items():
     feat("closed", "MultiLineString", [lonlat(seg) for seg in segs], name=label)
-feat("closed", "MultiLineString", [lonlat(w["nodes"]) for w in ways_named("Market Square")], name="Market Square")
+# Label sits off-center so it doesn't cover the information marker.
+feat("closed", "MultiLineString", [lonlat(w["nodes"]) for w in ways_named("Market Square")], name="Market Square",
+     labelAt=0.2)
 for label, segs in sorted(cutoff_multi.items()):
     feat("cutoff", "MultiLineString", [lonlat(seg) for seg in segs], name=label)
 for label, segs in open_roads.items():
@@ -424,6 +450,10 @@ for n in merged:
 feat("start", "Point", lonlat([start])[0], name="Start / Finish", description="Market Square, westbound side")
 feat("info", "Point", [round(sq_center[0], 6), round(sq_center[1], 6)], name="Information",
      description="Center of Market Square: announcements, awards, vendors and sponsor tables")
+# Bank drive-throughs that empty onto the square are closed during the race.
+for bank, lon, lat in (("Truist", -76.395595, 40.164007), ("Fulton Bank", -76.395015, 40.163392)):
+    feat("closedspot", "Point", [lon, lat], name=f"{bank} drive-through",
+         description="Closed during the race.")
 feat("pickup", "Point", [-76.396929, 40.163051], name="Packet pickup & race-day registration",
      description="Trinity Evangelical Congregational Church, 48 Market Square")
 # Water station: the point on W High St closest to the middle of Logan Park.

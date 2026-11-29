@@ -21,6 +21,7 @@ const { label = 'Interactive map of the Santa 5K course, road closures and detou
     <li><span class="swatch swatch--closed"></span>Closed during the race</li>
     <li><span class="swatch swatch--cutoff"></span>Cut off at both ends (no way in or out)</li>
     <li><span class="swatch swatch--barricade"></span>Barricaded intersection</li>
+    <li><span class="swatch swatch--closedspot"></span>Closed drive-through</li>
     <li><span class="swatch swatch--detour"></span>Detour</li>
     <li><span class="swatch swatch--open"></span>Open (Rt 72, E High St and Mt Joy Rd)</li>
     <li><span class="swatch swatch--parking">P</span>Participant parking</li>
@@ -147,13 +148,13 @@ const { label = 'Interactive map of the Santa 5K course, road closures and detou
     }
 
     // Street names, shown above the lines once zoomed in far enough to read them.
-    const midpoint = (pts: L.LatLng[]) => {
+    const pointAlong = (pts: L.LatLng[], fraction = 0.5) => {
       const total = pts.slice(1).reduce((sum, p, i) => sum + pts[i].distanceTo(p), 0)
       let acc = 0
       for (let i = 1; i < pts.length; i++) {
         const len = pts[i - 1].distanceTo(pts[i])
-        if (acc + len >= total / 2) {
-          const t = len ? (total / 2 - acc) / len : 0
+        if (acc + len >= total * fraction) {
+          const t = len ? (total * fraction - acc) / len : 0
           return L.latLng(
             pts[i - 1].lat + (pts[i].lat - pts[i - 1].lat) * t,
             pts[i - 1].lng + (pts[i].lng - pts[i - 1].lng) * t,
@@ -181,7 +182,7 @@ const { label = 'Interactive map of the Santa 5K course, road closures and detou
           offset: [0, -6],
           className: `course-map__label is-${f.properties.kind}`,
         })
-          .setLatLng(midpoint(longest))
+          .setLatLng(pointAlong(longest, Number(f.properties.labelAt ?? 0.5)))
           .setContent(name)
           .addTo(group)
       }
@@ -208,6 +209,17 @@ const { label = 'Interactive map of the Santa 5K course, road closures and detou
         }).bindPopup('<strong>Barricaded</strong><br>No traffic through this intersection during the race.')
       }),
     )
+
+    for (const f of ofKind('closedspot')) {
+      const [lon, lat] = (f.geometry as GeoJSON.Point).coordinates
+      L.marker([lat, lon], {
+        icon: L.divIcon({ className: 'course-map__closedspot', iconSize: [18, 18], iconAnchor: [9, 9] }),
+        title: f.properties.name,
+        alt: f.properties.name,
+      })
+        .bindPopup(`<strong>${f.properties.name}</strong><br>${f.properties.description}`)
+        .addTo(barricades)
+    }
 
     const pointMarker = (f: Feature, cls: string, html: string, body: string) => {
       const [lon, lat] = (f.geometry as GeoJSON.Point).coordinates
@@ -378,6 +390,23 @@ const { label = 'Interactive map of the Santa 5K course, road closures and detou
   .course-map .swatch--detour {
     background: repeating-linear-gradient(90deg, #7c3aed 0 6px, transparent 6px 10px);
   }
+  .course-map .swatch--closedspot {
+    position: relative;
+    border-radius: 50%;
+    background: #dc2626;
+    width: 0.9rem;
+    height: 0.9rem;
+  }
+  .course-map .swatch--closedspot::after {
+    position: absolute;
+    top: 50%;
+    right: 2px;
+    left: 2px;
+    transform: translateY(-50%);
+    background: #fff;
+    height: 2px;
+    content: '';
+  }
   .course-map .swatch--barricade {
     border: 1px solid #7f1d1d;
     border-radius: 2px;
@@ -395,6 +424,25 @@ const { label = 'Interactive map of the Santa 5K course, road closures and detou
     font-size: 0.7rem;
     line-height: 1.2rem;
     text-align: center;
+  }
+
+  .course-map__closedspot {
+    position: relative;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #dc2626;
+  }
+  .course-map__closedspot::after {
+    position: absolute;
+    top: 50%;
+    right: 3px;
+    left: 3px;
+    transform: translateY(-50%);
+    border-radius: 1px;
+    background: #fff;
+    height: 3px;
+    content: '';
   }
 
   .course-map__barricade {
