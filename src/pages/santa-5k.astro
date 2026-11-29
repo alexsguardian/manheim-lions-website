@@ -3,10 +3,9 @@ import DefaultLayout from '@layouts/DefaultLayout.astro'
 import PageHeader from '@components/PageHeader.astro'
 import { Heading, Link, Notification, Accordion, AccordionItem, Media } from 'accessible-astro-components'
 import ContentMedia from '@components/ContentMedia.astro'
+import CourseMap from '@components/CourseMap.astro'
 
 import santaRunStart from '@assets/img/santa-run/santa-5k-raceStart.webp'
-import santaCourseMap from '@assets/img/santa-run/santa-5k-courseMap.webp'
-import santaParking from '@assets/img/santa-run/santa-5k-parking.webp'
 import santaRunAward from '@assets/img/santa-run/santa-5k-award.webp'
 
 import santa5k1 from '@assets/img/santa-run/santa-5k-1.webp'
@@ -149,14 +148,22 @@ const santaRunEvent = {
   <!-- Location & Parking Section -->
   <section class="container">
     <div class="my-16 flex flex-col">
-      <ContentMedia imgSrc={santaCourseMap} alt="Map of the course" reverseImg={false}>
-        <Heading class="my-8" level="h2">Event Location & Parking</Heading>
-        <p class="text-lg">
-          The Santa 5K Run & Walk takes place in Manheim, PA, starting and finishing at Market Square. Parking is
-          available for participants at various locations near the event site. Please see the table below for locations
-          and spaces count.
-        </p>
-      </ContentMedia>
+      <Heading class="my-8" level="h2">Event Location & Parking</Heading>
+      <p class="text-lg">
+        The Santa 5K Run & Walk takes place in Manheim, PA, starting and finishing at Market Square. Parking is
+        available for participants at various locations near the event site. Please see the map and the table below for
+        locations and spaces count.
+      </p>
+    </div>
+
+    <div class="mb-16" id="course-map-section">
+      <Heading class="mb-4" level="h3">Interactive Course Map</Heading>
+      <p class="mb-6 text-lg">
+        Zoom in to see the race route, which roads are closed, the streets that will be cut off at both ends once the
+        race starts, and the detours around town. Tap any road or marker for details, and use the box in the top-right
+        corner to turn layers on or off.
+      </p>
+      <CourseMap />
     </div>
 
     <div class="overflow-x-auto">
@@ -223,14 +230,14 @@ const santaRunEvent = {
       </table>
     </div>
 
-    <ContentMedia imgSrc={santaParking} reverseImg={true} alt="Map markers for parking locations">
+    <div class="mt-12">
       <Heading level="h3">On Street Parking</Heading>
-      <p class="text-lg">
+      <p class="mt-4 text-lg">
         On street parking is available throughout the Manheim Borough area. Please be sure to check for any parking
         restrictions or signage in the area. Traffic will be heavy on arrival so please arrive at least one hour before
         event start to ensure you make it to race start on time!
       </p>
-    </ContentMedia>
+    </div>
   </section>
 
   <!-- Rules Section -->
@@ -333,7 +340,10 @@ const santaRunEvent = {
       </AccordionItem>
 
       <AccordionItem title="I am a local resident. What roads will be affected by the race?">
-        The following roads will have temporary closures during the race:
+        The race route is closed to traffic from <strong>8:00 AM until the race finishes</strong>, and Market Square is
+        closed from <strong>6:00 AM to 11:00 AM</strong>. See the
+        <Link href="#course-map-section">interactive course map</Link> for every closed road, barricade and
+        <Link href="#detours">detour</Link>. The following roads are on the race route:
         <ul class="my-4 list-inside list-disc">
           <li>Market Square.</li>
           <li>South Charlotte St. from Market Square to West Ferdinand St.</li>
@@ -348,24 +358,25 @@ const santaRunEvent = {
           <li>West Gramby St. from North Fulton St. to North Charlotte St.</li>
           <li>North Charlotte St. from West Gramby St. to Market Square.</li>
         </ul>
-        The following roads are inside the course and will be closed off at both ends once the race starts. If you live on
-        or park on one of these streets, plan to move your car out before the race begins:
+        The following roads are inside the course and will be closed off at both ends from 8:00 AM until the race finishes.
+        If you live on or park on one of these streets, plan to move your car out before 8:00 AM:
         <ul class="my-4 list-inside list-disc">
           <li>North Grant St. from West Gramby St. to West High St.</li>
           <li>South Grant St. from West High St. to West Ferdinand St.</li>
           <li>North Penn St. from West Gramby St. to West High St.</li>
           <li>South Penn St. from West High St. to West Ferdinand St.</li>
           <li>South Fulton St. from West High St. to West Ferdinand St.</li>
-          <li>Snyder St.</li>
-          <li>Fredrick Circle.</li>
+          <li>West High St. from North Fulton St. to Market Square.</li>
+          <li>Frederick Circle.</li>
+          <li>Miller Drive (north of Lorraine Ave.) and Lake St.</li>
+          <li>The alleys and side streets between them (see the map).</li>
         </ul>
-        A course map is available above for reference. The course will also be marked via signage a week before the event.
-        If you are within the course area we advise planning alternate routes / parking accommodations during the event times.
-        Once the race starts no cars may traverse the course route, or be allowed into the inner race area, until all participants
-        have finished. Cars may be let out before race start at the discretion of the intersection attendants. The event
-        runs for approximately 1 hour and 15 minutes after start time. Roads will be reopened starting with the furthest
-        intersection. However, Market Square may remain closed for some time after the event to allow for cleanup and breakdown
-        of event equipment.
+        The course will also be marked via signage a week before the event. If you are within the course area we advise planning
+        alternate routes / parking accommodations during the event times. Once the race starts no cars may traverse the course
+        route, or be allowed into the inner race area, until all participants have finished. Cars may be let out before race
+        start at the discretion of the intersection attendants. The race starts at 8:30 AM and the course must be completed
+        within 1 hour and 15 minutes. Roads will be reopened starting with the furthest intersection. Market Square stays
+        closed until 11:00 AM for awards, cleanup and breakdown of event equipment.
       </AccordionItem>
     </Accordion>
   </section>

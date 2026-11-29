@@ -1,0 +1,559 @@
+---
+/**
+ * Interactive Santa 5K course map (Leaflet + OpenStreetMap).
+ * Data lives in src/data/santa-5k-course.json (GeoJSON). Each feature has a
+ * `kind`: route, course, closed, cutoff, open, detour, barricade, start, pickup,
+ * water or parking.
+ */
+interface Props {
+  /** Accessible name for the map region. */
+  label?: string
+}
+
+const { label = 'Interactive map of the Santa 5K course, road closures and detours' } = Astro.props
+---
+
+<div class="course-map">
+  <span id="detours" class="sr-only">Detours</span>
+  <div id="course-map" class="course-map__canvas" role="region" aria-label={label}></div>
+  <ul class="course-map__legend" aria-label="Map legend">
+    <li><span class="swatch swatch--route"></span>Race route</li>
+    <li><span class="swatch swatch--closed"></span>Also closed (east side of Market Square)</li>
+    <li><span class="swatch swatch--cutoff"></span>Cut off at both ends (no way in or out)</li>
+    <li><span class="swatch swatch--barricade"></span>Barricaded intersection</li>
+    <li><span class="swatch swatch--closedspot"></span>Closed drive-through</li>
+    <li><span class="swatch swatch--detour"></span>Detour</li>
+    <li><span class="swatch swatch--open"></span>Open (Rt 72, E High St and Mt Joy Rd)</li>
+    <li><span class="swatch swatch--parking">P</span>Participant parking</li>
+  </ul>
+  <p class="course-map__hours">
+    The race route is closed to traffic from <strong>8:00 AM until the race finishes</strong>. Market Square is closed
+    from <strong>6:00 AM to 11:00 AM</strong>.
+  </p>
+  <noscript>
+    <p>The interactive map needs JavaScript. See the FAQ below for road closures and detours.</p>
+  </noscript>
+</div>
+
+<script>
+  import L from 'leaflet'
+  import 'leaflet/dist/leaflet.css'
+  import data from '../data/santa-5k-course.json'
+
+  type Feature = GeoJSON.Feature<GeoJSON.Geometry, Record<string, string>>
+
+  const COLORS = {
+    route: '#1d4ed8',
+    course: '#1d4ed8',
+    closed: '#dc2626',
+    cutoff: '#f59e0b',
+    open: '#16a34a',
+    detour: '#7c3aed',
+  }
+
+  const el = document.getElementById('course-map')
+  if (el) {
+    const map = L.map(el, { scrollWheelZoom: false })
+
+    // Only zoom with the mouse wheel once someone has clicked into the map,
+    // so scrolling the page doesn't get trapped.
+    map.on('click focus', () => map.scrollWheelZoom.enable())
+    map.on('mouseout blur', () => map.scrollWheelZoom.disable())
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    }).addTo(map)
+
+    const features = (data as GeoJSON.FeatureCollection).features as Feature[]
+    const ofKind = (kind: string) => features.filter((f) => f.properties.kind === kind)
+
+    const lineLayer = (kind: keyof typeof COLORS, style: L.PathOptions, popup: (f: Feature) => string) =>
+      L.geoJSON({ type: 'FeatureCollection', features: ofKind(kind) } as GeoJSON.FeatureCollection, {
+        style: { color: COLORS[kind], ...style },
+        onEachFeature: (f, layer) => layer.bindPopup(popup(f as Feature)),
+      })
+
+    const icon = (cls: string, html = '') =>
+      L.divIcon({ className: `course-map__icon ${cls}`, html, iconSize: [28, 28], iconAnchor: [14, 14] })
+
+    // Roads.
+    const open = lineLayer(
+      'open',
+      { weight: 6, opacity: 0.7 },
+      (f) => `<strong>${f.properties.name}</strong><br>Open during the race.`,
+    )
+    const cutoff = lineLayer(
+      'cutoff',
+      { weight: 7, opacity: 0.85 },
+      (f) =>
+        `<strong>${f.properties.name}</strong><br>Cut off at both ends by the course. From 8:00 AM until the race finishes, cars can't get in or out.`,
+    )
+    const closed = lineLayer(
+      'closed',
+      { weight: 10, opacity: 0.55 },
+      (f) => `<strong>${f.properties.name}</strong><br>Closed to traffic ${f.properties.hours}.`,
+    )
+    // Course streets: invisible, wide click targets under the route for names and popups.
+    const course = lineLayer(
+      'course',
+      { weight: 14, opacity: 0 },
+      (f) => `<strong>${f.properties.name}</strong><br>On the race course. Closed to traffic ${f.properties.hours}.`,
+    )
+    const route = lineLayer('route', { weight: 4, opacity: 1 }, () => '<strong>Race route</strong>')
+    const detours = lineLayer(
+      'detour',
+      { weight: 5, opacity: 0.9, dashArray: '10 8' },
+      (f) => `<strong>${f.properties.name}</strong><br>${f.properties.description}`,
+    )
+
+    const toLatLngs = (coords: GeoJSON.Position[]) => coords.map(([lon, lat]) => L.latLng(lat, lon))
+    const bearingOf = (a: L.LatLng, b: L.LatLng) =>
+      (Math.atan2((b.lng - a.lng) * Math.cos((a.lat * Math.PI) / 180), b.lat - a.lat) * 180) / Math.PI
+
+    const arrowMarker = (at: L.LatLng, bearing: number, cls: string, size = 16) =>
+      L.marker(at, {
+        icon: L.divIcon({
+          className: `course-map__arrow ${cls}`,
+          html: `<span style="transform: rotate(${bearing}deg)">&#9650;</span>`,
+          iconSize: [size, size],
+          iconAnchor: [size / 2, size / 2],
+        }),
+        interactive: false,
+        keyboard: false,
+      })
+
+    // Arrows every `spacing` meters along a line, starting `offset` meters in.
+    const arrowsAlong = (group: L.LayerGroup, pts: L.LatLng[], spacing: number, offset: number, cls: string) => {
+      let carried = offset
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1]
+        const b = pts[i]
+        const len = a.distanceTo(b)
+        while (carried < len) {
+          const t = carried / len
+          const at = L.latLng(a.lat + (b.lat - a.lat) * t, a.lng + (b.lng - a.lng) * t)
+          arrowMarker(at, bearingOf(a, b), cls).addTo(group)
+          carried += spacing
+        }
+        carried -= len
+      }
+    }
+
+    // Direction arrows along the route.
+    const arrows = L.layerGroup()
+    const routeLine = ofKind('route')[0]?.geometry as GeoJSON.LineString | undefined
+    if (routeLine) arrowsAlong(arrows, toLatLngs(routeLine.coordinates), 300, 150, 'is-route')
+
+    // Direction arrows along the detours, plus the fixed "which way" arrows
+    // (Colebrook Rd north/south, Rt 72 north/south, E High St east, Hossler Rd west).
+    const detourArrows = L.layerGroup()
+    for (const f of ofKind('detour')) {
+      arrowsAlong(detourArrows, toLatLngs((f.geometry as GeoJSON.LineString).coordinates), 900, 600, 'is-detour')
+    }
+    const openArrows = L.layerGroup()
+    for (const f of ofKind('arrow')) {
+      const [lon, lat] = (f.geometry as GeoJSON.Point).coordinates
+      const target = f.properties.line === 'detour' ? detourArrows : openArrows
+      arrowMarker(L.latLng(lat, lon), Number(f.properties.bearing), `is-${f.properties.line} is-big`, 26).addTo(target)
+    }
+
+    // Street names, shown above the lines once zoomed in far enough to read them.
+    const pointAlong = (pts: L.LatLng[], fraction = 0.5) => {
+      const total = pts.slice(1).reduce((sum, p, i) => sum + pts[i].distanceTo(p), 0)
+      let acc = 0
+      for (let i = 1; i < pts.length; i++) {
+        const len = pts[i - 1].distanceTo(pts[i])
+        if (acc + len >= total * fraction) {
+          const t = len ? (total * fraction - acc) / len : 0
+          return L.latLng(
+            pts[i - 1].lat + (pts[i].lat - pts[i - 1].lat) * t,
+            pts[i - 1].lng + (pts[i].lng - pts[i - 1].lng) * t,
+          )
+        }
+        acc += len
+      }
+      return pts[0]
+    }
+    const labelLayer = (kinds: string[]) => {
+      const group = L.layerGroup()
+      // Kinds listed later are drawn on top, so course names sit above the rest.
+      const ordered = kinds.flatMap((kind) => features.filter((x) => x.properties.kind === kind))
+      for (const f of ordered) {
+        const name = f.properties.name
+        if (!name || name === 'Alley') continue
+        const parts =
+          f.geometry.type === 'MultiLineString'
+            ? f.geometry.coordinates.map(toLatLngs)
+            : [toLatLngs((f.geometry as GeoJSON.LineString).coordinates)]
+        const longest = parts.reduce((best, p) => (p.length > best.length ? p : best), parts[0])
+        L.tooltip({
+          permanent: true,
+          direction: 'top',
+          offset: [0, -6],
+          className: `course-map__label is-${f.properties.kind}`,
+        })
+          .setLatLng(pointAlong(longest, Number(f.properties.labelAt ?? 0.5)))
+          .setContent(name)
+          .addTo(group)
+      }
+      return group
+    }
+    // One label group per line layer, so unchecking a layer hides its names too.
+    const cutoffLabels = labelLayer(['cutoff'])
+    const openLabels = labelLayer(['open'])
+    const courseLabels = labelLayer(['course'])
+    const detourLabels = labelLayer(['detour'])
+    const showIf = (group: L.LayerGroup, on: boolean) => (on ? group.addTo(map) : group.remove())
+    const syncLabels = () => {
+      const z = map.getZoom()
+      showIf(cutoffLabels, z >= 16 && map.hasLayer(cutoff))
+      showIf(openLabels, z >= 16 && map.hasLayer(openGroup))
+      showIf(courseLabels, z >= 16)
+      showIf(detourLabels, z >= 13 && z < 16 && map.hasLayer(detourGroup))
+    }
+    map.on('zoomend overlayadd overlayremove', syncLabels)
+
+    const barricades = L.layerGroup(
+      ofKind('barricade').map((f) => {
+        const [lon, lat] = (f.geometry as GeoJSON.Point).coordinates
+        return L.marker([lat, lon], {
+          icon: L.divIcon({ className: 'course-map__barricade', iconSize: [14, 14], iconAnchor: [7, 7] }),
+          title: 'Barricaded intersection',
+          alt: 'Barricaded intersection',
+        }).bindPopup(`<strong>Barricaded</strong><br>No traffic through this intersection ${f.properties.hours}.`)
+      }),
+    )
+
+    for (const f of ofKind('closedspot')) {
+      const [lon, lat] = (f.geometry as GeoJSON.Point).coordinates
+      L.marker([lat, lon], {
+        icon: L.divIcon({ className: 'course-map__closedspot', iconSize: [18, 18], iconAnchor: [9, 9] }),
+        title: f.properties.name,
+        alt: f.properties.name,
+      })
+        .bindPopup(`<strong>${f.properties.name}</strong><br>Closed ${f.properties.hours}.`)
+        .addTo(barricades)
+    }
+
+    const pointMarker = (f: Feature, cls: string, html: string, body: string) => {
+      const [lon, lat] = (f.geometry as GeoJSON.Point).coordinates
+      return L.marker([lat, lon], {
+        icon: icon(cls, html),
+        title: f.properties.name,
+        alt: f.properties.name,
+      }).bindPopup(`<strong>${f.properties.name}</strong><br>${body}`)
+    }
+
+    const places = L.layerGroup([
+      ...ofKind('start').map((f) => pointMarker(f, 'is-start', '&#127937;', f.properties.description)),
+      ...ofKind('info').map((f) => pointMarker(f, 'is-info', 'i', f.properties.description)),
+      ...ofKind('pickup').map((f) => pointMarker(f, 'is-pickup', '&#128203;', f.properties.description)),
+      ...ofKind('water').map((f) => pointMarker(f, 'is-water', '&#128167;', f.properties.description)),
+    ])
+
+    const parking = L.layerGroup(
+      ofKind('parking').map((f) =>
+        pointMarker(
+          f,
+          'is-parking',
+          f.properties.letter,
+          `${f.properties.description}<br>About ${f.properties.spaces} spaces`,
+        ),
+      ),
+    )
+
+    // Detour arrows and open-road arrows follow their layer's checkbox.
+    const detourGroup = L.featureGroup([detours, detourArrows])
+    const openGroup = L.featureGroup([open, openArrows])
+
+    const layers = [openGroup, detourGroup, cutoff, closed, route, course, arrows, barricades, parking, places]
+    layers.forEach((layer) => layer.addTo(map))
+
+    const swatch = (cls: string, text: string) => `<span class="swatch swatch--${cls}"></span>${text}`
+    L.control
+      .layers(
+        undefined,
+        {
+          [swatch('closed', 'Closed (east side of square)')]: closed,
+          [swatch('cutoff', 'Cut-off streets')]: cutoff,
+          [swatch('barricade', 'Barricades')]: barricades,
+          [swatch('detour', 'Detours')]: detourGroup,
+          [swatch('open', 'Open roads')]: openGroup,
+          [swatch('parking', 'Parking')]: parking,
+        },
+        { collapsed: window.matchMedia('(max-width: 640px)').matches },
+      )
+      .addTo(map)
+
+    // Fit to the course itself; detours stay reachable by zooming out.
+    const courseBounds = L.featureGroup([route, cutoff]).getBounds()
+    const detourBounds = L.featureGroup([detours, route]).getBounds()
+    const showCourse = () => map.fitBounds(courseBounds, { padding: [16, 16] })
+    const showDetours = () => map.fitBounds(detourBounds, { padding: [16, 16] })
+
+    // "Course" / "Detours" view buttons.
+    const ViewControl = L.Control.extend({
+      onAdd() {
+        const wrap = L.DomUtil.create('div', 'leaflet-bar course-map__views')
+        const button = (text: string, onClick: () => void) => {
+          const b = L.DomUtil.create('button', '', wrap)
+          b.type = 'button'
+          b.textContent = text
+          L.DomEvent.on(b, 'click', (e) => {
+            L.DomEvent.stop(e)
+            onClick()
+          })
+        }
+        button('Course', showCourse)
+        button('Detours', showDetours)
+        L.DomEvent.disableClickPropagation(wrap)
+        return wrap
+      },
+    })
+    new ViewControl({ position: 'topleft' }).addTo(map)
+
+    // Linking to #detours (e.g. from the FAQ) opens the zoomed-out detour view.
+    const applyHash = () => (location.hash === '#detours' ? showDetours() : showCourse())
+    applyHash()
+    syncLabels()
+    window.addEventListener('hashchange', () => {
+      if (location.hash === '#detours') {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        showDetours()
+      }
+    })
+  }
+</script>
+
+<style is:global>
+  .course-map__canvas {
+    z-index: 0;
+    border: 1px solid #d1d5db;
+    border-radius: 0.5rem;
+    width: 100%;
+    height: min(70vh, 640px);
+    min-height: 360px;
+  }
+
+  .course-map__views {
+    display: flex;
+    background: #fff;
+  }
+  .course-map__views button {
+    cursor: pointer;
+    border: 0;
+    border-right: 1px solid #ccc;
+    background: #fff;
+    padding: 0 0.75rem;
+    height: 30px;
+    color: #111827;
+    font-weight: 600;
+    font-size: 0.85rem;
+  }
+  .course-map__views button:last-child {
+    border-right: 0;
+  }
+  .course-map__views button:hover,
+  .course-map__views button:focus-visible {
+    background: #f3f4f6;
+  }
+
+  .course-map__hours {
+    margin-top: 0.75rem;
+  }
+
+  .course-map__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    margin-top: 0.75rem;
+    padding: 0;
+    font-size: 0.95rem;
+    list-style: none;
+  }
+
+  .course-map__legend li,
+  .course-map .leaflet-control-layers label span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .course-map .leaflet-container {
+    color: #111827;
+    font: inherit;
+  }
+
+  .course-map .swatch {
+    display: inline-block;
+    flex: none;
+    border-radius: 2px;
+    width: 1.5rem;
+    height: 0.4rem;
+  }
+  .course-map .swatch--route {
+    background: #1d4ed8;
+  }
+  .course-map .swatch--closed {
+    opacity: 0.7;
+    background: #dc2626;
+    height: 0.6rem;
+  }
+  .course-map .swatch--cutoff {
+    background: #f59e0b;
+  }
+  .course-map .swatch--open {
+    background: #16a34a;
+  }
+  .course-map .swatch--detour {
+    background: repeating-linear-gradient(90deg, #7c3aed 0 6px, transparent 6px 10px);
+  }
+  .course-map .swatch--closedspot {
+    position: relative;
+    border-radius: 50%;
+    background: #dc2626;
+    width: 0.9rem;
+    height: 0.9rem;
+  }
+  .course-map .swatch--closedspot::after {
+    position: absolute;
+    top: 50%;
+    right: 2px;
+    left: 2px;
+    transform: translateY(-50%);
+    background: #fff;
+    height: 2px;
+    content: '';
+  }
+  .course-map .swatch--barricade {
+    border: 1px solid #7f1d1d;
+    border-radius: 2px;
+    background: repeating-linear-gradient(45deg, #dc2626 0 3px, #fff 3px 6px);
+    width: 0.9rem;
+    height: 0.9rem;
+  }
+  .course-map .swatch--parking {
+    border-radius: 50%;
+    background: #1e3a8a;
+    width: 1.2rem;
+    height: 1.2rem;
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.7rem;
+    line-height: 1.2rem;
+    text-align: center;
+  }
+
+  .course-map__closedspot {
+    position: relative;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #dc2626;
+  }
+  .course-map__closedspot::after {
+    position: absolute;
+    top: 50%;
+    right: 3px;
+    left: 3px;
+    transform: translateY(-50%);
+    border-radius: 1px;
+    background: #fff;
+    height: 3px;
+    content: '';
+  }
+
+  .course-map__barricade {
+    border: 1px solid #7f1d1d;
+    border-radius: 2px;
+    background: repeating-linear-gradient(45deg, #dc2626 0 3px, #fff 3px 6px);
+  }
+
+  .course-map__arrow span {
+    display: block;
+    color: #fff;
+    font-size: 10px;
+    line-height: 16px;
+    text-align: center;
+    text-shadow: 0 0 2px #1d4ed8;
+  }
+  .course-map__arrow.is-detour span {
+    color: #7c3aed;
+    font-size: 14px;
+    text-shadow:
+      0 0 2px #fff,
+      0 0 2px #fff;
+  }
+  .course-map__arrow.is-open span {
+    color: #16a34a;
+    text-shadow:
+      0 0 2px #fff,
+      0 0 2px #fff;
+  }
+  .course-map__arrow.is-big span {
+    font-size: 24px;
+    line-height: 26px;
+  }
+
+  .course-map .course-map__label {
+    box-shadow: none;
+    border: 0;
+    background: rgb(255 255 255 / 0.85);
+    padding: 0 4px;
+    color: #111827;
+    font-weight: 600;
+    font-size: 11px;
+    line-height: 16px;
+    white-space: nowrap;
+  }
+  .course-map .course-map__label.is-cutoff {
+    background: rgb(255 255 255 / 0.7);
+    color: #6b7280;
+    font-weight: 500;
+    font-size: 10px;
+    line-height: 14px;
+  }
+  .course-map .course-map__label.is-course {
+    z-index: 1;
+    border-radius: 3px;
+    background: #1d4ed8;
+    padding: 1px 6px;
+    color: #fff;
+    font-weight: 700;
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .course-map .course-map__label::before {
+    display: none;
+  }
+
+  .course-map__icon {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
+    border: 2px solid #fff;
+    border-radius: 50%;
+    color: #fff;
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .course-map__icon.is-start {
+    background: #111827;
+  }
+  .course-map__icon.is-info {
+    background: #5a0c0a;
+    font-style: italic;
+    font-family: Georgia, serif;
+  }
+  .course-map__icon.is-pickup {
+    background: #7c2d12;
+  }
+  .course-map__icon.is-water {
+    background: #0ea5e9;
+  }
+  .course-map__icon.is-parking {
+    background: #1e3a8a;
+  }
+</style>
