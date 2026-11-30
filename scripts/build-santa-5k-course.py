@@ -475,15 +475,15 @@ feat("water", "Point", lonlat([water])[0], name="Water station", description="W 
 
 PARKING = [
     ("A", "FL Schmidt", "236 South Cherry St.", "200", -76.3922415, 40.1571159),
-    ("B", "Zion Evangelical Lutheran Church", "2 South Hazel St.", "100", -76.3934493, 40.1644989),
-    ("C", "Salem United Methodist Church", "140 North Penn St.", "100+", -76.4026596, 40.1629538),
-    ("D", "Manheim Central High School", "400 Adele Ave.", "200+", -76.392814, 40.170189),
-    ("E", "Masonic Lodge 587", "30 South Linden St.", "50+", -76.391449, 40.165053),
-    ("F", "Jubilee Ministries", "27 East Ferdinand St.", "40", -76.392045, 40.162378),
-    ("G", "New Life Assemblies of God", "8 West Colebrook St.", "50", -76.3996527, 40.167847),
-    ("H", "Baron Elementary School", "123 Gramby St.", "50", -76.3951649, 40.1669053),
-    ("I", "St Paul's UCC Church", "50 North Main St.", "100", -76.3966625, 40.1647842),
-    ("J", "Borough Municipal Lot (behind Subway)", "North Wolf St.", "40", -76.3964408, 40.1662748),
+    ("B", "Zion Evangelical Lutheran Church", "2 South Hazel St.", "100", -76.393073, 40.163957),
+    ("C", "Salem United Methodist Church", "140 North Penn St.", "100+", -76.403845, 40.163551),
+    ("D", "Manheim Central High School", "400 Adele Ave.", "200+", -76.3942, 40.171844),
+    ("E", "Masonic Lodge 587", "30 South Linden St.", "50+", -76.392068, 40.165278),
+    ("F", "Jubilee Ministries", "27 East Ferdinand St.", "40", -76.391394, 40.162495),
+    ("G", "New Life Assemblies of God", "8 West Colebrook St.", "50", -76.399859, 40.167814),
+    ("H", "Baron Elementary School", "123 Gramby St.", "50", -76.393966, 40.167103),
+    ("I", "St Paul's UCC Church", "50 North Main St.", "100", -76.397059, 40.164588),
+    ("J", "Borough Municipal Lot (behind Subway)", "North Wolf St.", "40", -76.394428, 40.164767),
 ]
 for letter, nm, addr, spaces, lon, lat in PARKING:
     feat("parking", "Point", [lon, lat], letter=letter, name=nm, description=addr, spaces=spaces)
