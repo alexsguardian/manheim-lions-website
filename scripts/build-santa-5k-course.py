@@ -466,12 +466,11 @@ for bank, lon, lat in (("Truist", -76.395595, 40.164007), ("Fulton Bank", -76.39
          hours=SQUARE_HOURS)
 feat("pickup", "Point", [-76.396929, 40.163051], name="Packet pickup & race-day registration",
      description="Trinity Evangelical Congregational Church, 48 Market Square")
-# Water station: the point on W High St closest to the middle of Logan Park.
-park = (-76.4035315, 40.15644)
-coord["_park"] = park
-high_nodes = [n for _, seg in legs if True for n in seg]
-water = min(high_nodes, key=lambda n: dist(n, "_park"))
-feat("water", "Point", lonlat([water])[0], name="Water station", description="W High St at Logan Park")
+# Water station: where the Crescent Dr entrance meets W High St on the course.
+route_nodes = {n for _, seg in legs for n in seg}
+crescent = {n for w in ways.values() if w["tags"].get("name") == "Crescent Drive" for n in w["nodes"]}
+water = next(n for n in crescent if n in route_nodes)
+feat("water", "Point", lonlat([water])[0], name="Water station", description="W High St at Crescent Dr")
 
 PARKING = [
     ("A", "FL Schmidt", "236 South Cherry St.", "200", -76.3922415, 40.1571159),
