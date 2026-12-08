@@ -481,7 +481,7 @@ PARKING = [
     ("F", "Jubilee Ministries", "27 East Ferdinand St.", "40", -76.391394, 40.162495),
     ("G", "New Life Assemblies of God", "8 West Colebrook St.", "50", -76.399859, 40.167814),
     ("H", "Baron Elementary School", "123 Gramby St.", "50", -76.393966, 40.167103),
-    ("I", "St Paul's UCC Church", "50 North Main St.", "100", -76.397059, 40.164588),
+    ("I", "Borough Municipal Lot (Hart St.)", "Hart St. & West Danner Alley", "20", -76.39663, 40.164263),
     ("J", "Borough Municipal Lot (behind Subway)", "North Wolf St.", "40", -76.394428, 40.164767),
 ]
 for letter, nm, addr, spaces, lon, lat in PARKING:
