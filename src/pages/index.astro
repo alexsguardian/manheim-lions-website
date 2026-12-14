@@ -3,16 +3,13 @@ import DefaultLayout from '@layouts/DefaultLayout.astro'
 import Hero from '@components/Hero.astro'
 import ContentMedia from '@components/ContentMedia.astro'
 import ContentVideo from '@components/ContentVideo.astro'
-import { Heading, Link } from 'accessible-astro-components'
-// import { Notification } from 'accessible-astro-components'
+import { Heading, Link, Notification } from 'accessible-astro-components'
 import { Icon } from 'astro-icon/components'
 
 import medPic from '@assets/img/medical-equipment.webp'
 import cubpack from '@assets/img/cubpack-photo.webp'
-import santarunposter from '@assets/img/santa-run/santa-5k-poster-26.webp'
 
 const packURL = import.meta.env.PUBLIC_PACK_URL
-const registrationURL = import.meta.env.PUBLIC_RUNNERS_REGISTRATION_URL
 ---
 
 <DefaultLayout
@@ -54,42 +51,9 @@ const registrationURL = import.meta.env.PUBLIC_RUNNERS_REGISTRATION_URL
 
       <hr class="mx-auto mb-4 max-w-[50%] border-t-2 border-gray-300" aria-hidden="true" />
 
-      <div class="my-12 flex flex-col gap-16">
-        <ContentMedia
-          imgSrc={santarunposter}
-          reverseImg={false}
-          alt="Santa 5K Run & Walk poster: Saturday, December 5th at 8:30 AM, cost $35, with sponsor logos"
-          allowEnlarge={true}
-        >
-          <Heading level="h3">11th Annual Santa 5K Run & Walk</Heading>
-          <div class="space-content flex flex-col">
-            <p class="text-lg">
-              Just one week until the 11th Annual Santa 5K Run & Walk in Manheim, PA on Saturday, December 5th! The race
-              starts at 8:30 AM in Market Square. Register online now, or sign up on race morning from 7:00 to 8:00 AM.
-            </p>
-            <p class="text-lg">
-              <strong>The race is rain or shine</strong>, so check the forecast and dress for the weather.
-            </p>
-            <div class="flex flex-wrap justify-center gap-4">
-              <Link href="/santa-5k" isButton class="justify-center" type="primary" animateOnHover animationType="boop">
-                Santa 5K details
-                <Icon aria-hidden="true" name="lucide:arrow-right" size="1.5rem" />
-              </Link>
-              <Link
-                href={registrationURL}
-                isButton
-                isExternal
-                class="justify-center"
-                type="primary"
-                animateOnHover
-                animationType="boop"
-              >
-                Register on RunSignUp
-                <Icon aria-hidden="true" name="lucide:arrow-right" size="1.5rem" />
-              </Link>
-            </div>
-          </div>
-        </ContentMedia>
+      <div class="mx-auto my-12 max-w-3xl space-y-4">
+        <Heading level="h3">Happy Holidays from the Manheim Lions Club!</Heading>
+        <p class="text-lg">Wishing everyone a happy holiday season!</p>
       </div>
 
       <!--
@@ -97,9 +61,9 @@ const registrationURL = import.meta.env.PUBLIC_RUNNERS_REGISTRATION_URL
         - Create reusable data files / event cards for each event that can be displayed on a schedule using SSR?
       -->
 
-      <!-- <Notification type="info" class="mx-auto my-12 max-w-3xl justify-center">
+      <Notification type="info" class="mx-auto my-12 max-w-3xl justify-center">
         There are currently no upcoming events. Please check back later!
-      </Notification> -->
+      </Notification>
 
       <hr class="mx-auto mb-4 max-w-[25%] border-t-2 border-gray-300" aria-hidden="true" />
     </div>
