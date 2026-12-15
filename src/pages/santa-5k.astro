@@ -14,6 +14,15 @@ import santa5k3 from '@assets/img/santa-run/santa-5k-3.webp'
 import santa5k4 from '@assets/img/santa-run/santa-5k-4.webp'
 import santa5k5 from '@assets/img/santa-run/santa-5k-5.webp'
 
+import santa5k2026Start from '@assets/img/santa-run/santa-5k-2026-1.webp'
+import santa5k2026Square from '@assets/img/santa-run/santa-5k-2026-2.webp'
+import santa5k2026Costume from '@assets/img/santa-run/santa-5k-2026-3.webp'
+import santa5k2026Dog from '@assets/img/santa-run/santa-5k-2026-4.webp'
+import santa5k2026Finish from '@assets/img/santa-run/santa-5k-2026-5.webp'
+import santa5k2026Award from '@assets/img/santa-run/santa-5k-2026-6.webp'
+
+const RESULTS_2026_URL = '/api/download-resource?resource=santa-5k-2026-results'
+
 import sponsor1 from '@assets/img/santa-run/sponsors/sponsor1.webp'
 import sponsor2 from '@assets/img/santa-run/sponsors/sponsor2.webp'
 import sponsor4 from '@assets/img/santa-run/sponsors/sponsor4.webp'
@@ -91,6 +100,26 @@ const santaRunEvent = {
         walkers are encouraged to dress in festive holiday attire to celebrate the season.
       </p>
     </ContentMedia>
+
+    <section class="my-16" id="results">
+      <ContentMedia
+        imgSrc={santa5k2026Award}
+        reverseImg={true}
+        alt="An award winner holding her trophy beside the Lion mascot in a Santa hat and beard at the Market Square gazebo."
+      >
+        <Heading level="h2">2026 Race Results</Heading>
+        <p class="text-lg">
+          456 runners and walkers crossed the finish line at the 11th Annual Santa 5K Run & Walk on Saturday, December
+          5th, 2026. Jordan Cruise of Leola won overall in 15:15.2, and Julie Halteman of Elizabethtown was the first
+          woman to finish in 17:19.3.
+        </p>
+        <p class="text-lg">
+          The full overall finish list, with chip times, gun times, pace and age group places, is available to
+          download. Results were timed by Applied Race Management.
+        </p>
+        <Link href={RESULTS_2026_URL} isButton size="md" class="mt-4" download>Download the 2026 Results (PDF)</Link>
+      </ContentMedia>
+    </section>
 
     <Notification type="error" class="my-8 flex flex-col items-start">
       <p class="text-lg">
@@ -565,6 +594,34 @@ const santaRunEvent = {
   <!-- Event Gallery Section -->
   <section class="container my-16" id="gallery">
     <Heading level="h2" class="mb-8">Event Gallery</Heading>
+    <Media
+      src={santa5k2026Start.src}
+      alt="Runners lined up under the red inflatable start arch on a foggy morning at the 2026 Santa 5K."
+      ratio="16:9"
+      class="mb-2"
+    />
+    <div class="mb-2 grid grid-cols-2 gap-2">
+      <Media
+        src={santa5k2026Costume.src}
+        alt="A runner in a full green Grinch costume and Santa hat waving while running the course."
+        ratio="4:3"
+      />
+      <Media
+        src={santa5k2026Dog.src}
+        alt="Runners rounding the corner at Gramby Street, one running with a leashed dog."
+        ratio="4:3"
+      />
+      <Media
+        src={santa5k2026Finish.src}
+        alt="A finisher raising her arms as she crosses under the red finish arch."
+        ratio="4:3"
+      />
+      <Media
+        src={santa5k2026Square.src}
+        alt="The Lion mascot in a Santa hat greeting finishers in Market Square."
+        ratio="4:3"
+      />
+    </div>
     <Media src={santa5k1.src} alt="Runners starting the Santa 5K Run & Walk" ratio="16:9" class="mb-2" />
     <div class="grid grid-cols-2 gap-2">
       <Media

@@ -27,9 +27,13 @@ interface ResourceConfig {
  */
 const RESOURCES: Record<string, ResourceConfig> = {
   'we-serve-award': {
-    r2Key: 'we-serve-award.pdf',
+    r2Key: 'forms/we-serve-award.pdf',
     filename: 'Manheim-Lions-We-Serve-Award-Form-2026.pdf',
-  }
+  },
+  'santa-5k-2026-results': {
+    r2Key: 'santa-5k/2026-results.pdf',
+    filename: 'Manheim-Lions-Santa-5K-2026-Results.pdf',
+  },
 };
 
 export const GET: APIRoute = async ({ request, locals }) => {
