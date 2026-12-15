@@ -5,7 +5,6 @@ import { Heading, Link, Notification, Accordion, AccordionItem, Media } from 'ac
 import ContentMedia from '@components/ContentMedia.astro'
 import CourseMap from '@components/CourseMap.astro'
 
-import santaRunStart from '@assets/img/santa-run/santa-5k-raceStart.webp'
 import santaRunAward from '@assets/img/santa-run/santa-5k-award.webp'
 
 import santa5k1 from '@assets/img/santa-run/santa-5k-1.webp'
@@ -24,6 +23,7 @@ import santa5k2026SantaShirts from '@assets/img/santa-run/santa-5k-2026-7.webp'
 import santa5k2026Mascot from '@assets/img/santa-run/santa-5k-2026-8.webp'
 import santa5k2026Strollers from '@assets/img/santa-run/santa-5k-2026-9.webp'
 import santa5k2026Inflatable from '@assets/img/santa-run/santa-5k-2026-10.webp'
+import santa5k2026Tutus from '@assets/img/santa-run/santa-5k-2026-11.webp'
 
 const RESULTS_2026_URL = '/api/download-resource?resource=santa-5k-2026-results'
 
@@ -61,7 +61,7 @@ const santaRunEvent = {
   endDate: '2026-12-05T10:00:00-05:00',
   eventStatus: 'https://schema.org/EventScheduled',
   eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
-  image: new URL(santaRunStart.src, Astro.site).href,
+  image: new URL(santa5k2026Mascot.src, Astro.site).href,
   location: {
     '@type': 'Place',
     name: 'Market Square, Manheim',
@@ -96,7 +96,11 @@ const santaRunEvent = {
   />
 
   <section class="container my-16">
-    <ContentMedia imgSrc={santaRunStart} reverseImg={false} alt="Previous event start line photo">
+    <ContentMedia
+      imgSrc={santa5k2026Mascot}
+      reverseImg={false}
+      alt="The Lion mascot in a Santa hat and beard crouching at the start line in front of the runners."
+    >
       <Heading level="h2">Santa 5K Run & Walk</Heading>
       <p class="text-lg">
         The Manheim Lions Club hosts an annual Santa 5K Run & Walk, in December, to raise funds for various community
@@ -118,8 +122,8 @@ const santaRunEvent = {
           woman to finish in 17:19.3.
         </p>
         <p class="text-lg">
-          The full overall finish list, with chip times, gun times, pace and age group places, is available to
-          download. Results were timed by Applied Race Management.
+          The full overall finish list, with chip times, gun times, pace and age group places, is available to download.
+          Results were timed by Applied Race Management.
         </p>
         <Link href={RESULTS_2026_URL} isButton size="md" class="mt-4" download>Download the 2026 Results (PDF)</Link>
       </ContentMedia>
@@ -631,8 +635,8 @@ const santaRunEvent = {
         ratio="4:3"
       />
       <Media
-        src={santa5k2026Mascot.src}
-        alt="The Lion mascot in a Santa hat and beard crouching at the start line in front of the runners."
+        src={santa5k2026Tutus.src}
+        alt="Runners in reindeer antlers and red and green tutus running alongside a stroller."
         ratio="4:3"
       />
       <Media
